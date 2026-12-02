@@ -23,3 +23,14 @@ local function mac(key,value)
     end
     return digest(table.concat(outer)..rawDigest(table.concat(inner)..value))
 end
+local authenticated=d[2]..'\n'..d[5]..'\n'..d[6]..'\n'..c
+local actual=mac(decode(d[3]),authenticated)
+local difference=0
+for index=1,64 do difference=bit32.bor(difference,bit32.bxor(actual:byte(index),d[4]:byte(index)or 0))end
+assert(#d[4]==64 and difference==0,'Fortuna: encrypted payload integrity check failed')
+local ok,plain=pcall(crypt.decrypt,c,d[1],d[2],'CBC')
+assert(ok and type(plain)=='string','Fortuna: AES decryption failed')
+assert(#plain==tonumber(d[6])and digest(plain)==d[5],'Fortuna: decrypted build identity mismatch')
+local entry,compileError=loadstring(plain,'Fortuna encrypted release')
+assert(entry,compileError)
+return entry()
